@@ -1,0 +1,27 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: ms-kafka-admin
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka1:29092,kafka2:29093,kafka3:29094}
+
+app:
+  kafka:
+    admin:
+      timeout-ms: 10000
+      protected-topics:
+        - pedidos.analytics.v1
+        - catalogo.analytics.v1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+  endpoint:
+    health:
+      show-details: never
