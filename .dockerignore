@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+target
+*.iml
+*.log
+.env
+*.env
+*.pem
+*.key
