@@ -1,0 +1,27 @@
+services:
+
+  ms-kafka-admin:
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: ms-kafka-admin:latest
+
+    container_name: ms-kafka-admin
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8085:8085"
+
+    env_file:
+      - /home/ec2-user/cloudnative/kafka-admin.env
+
+    networks:
+      - cloudnative-network
+
+networks:
+
+  cloudnative-network:
+    external: true

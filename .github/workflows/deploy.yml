@@ -1,0 +1,103 @@
+name: Deploy Kafka Admin
+
+on:
+  push:
+    branches:
+      - deploy
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ms-kafka-admin
+  cancel-in-progress: false
+
+jobs:
+
+  deploy:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar SSH
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2_key
+
+          chmod 600 ~/.ssh/ec2_key
+
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+      - name: Crear carpeta remota
+        run: |
+          ssh -i ~/.ssh/ec2_key \
+            "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}" \
+            "mkdir -p ~/cloudnative/ms-kafka-admin"
+
+      - name: Copiar proyecto a EC2
+        run: |
+          scp -i ~/.ssh/ec2_key -r \
+            Dockerfile \
+            docker-compose.yml \
+            .dockerignore \
+            pom.xml \
+            src \
+            "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:~/cloudnative/ms-kafka-admin/"
+
+      - name: Desplegar Kafka Admin con Docker Compose
+        run: |
+          ssh -i ~/.ssh/ec2_key \
+            "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}" \
+            'bash -s' << 'EOF'
+
+          set -euo pipefail
+
+          cd ~/cloudnative/ms-kafka-admin
+
+          test -f /home/ec2-user/cloudnative/kafka-admin.env
+
+          docker network inspect cloudnative-network >/dev/null
+
+          docker compose -p ms-kafka-admin config --quiet
+
+          docker compose -p ms-kafka-admin build
+
+          docker compose -p ms-kafka-admin up -d --no-build
+
+          docker compose -p ms-kafka-admin ps
+
+          echo "Verificando conexion con el cluster Kafka..."
+
+          for intento in $(seq 1 30); do
+
+            if curl --max-time 35 -fsS \
+              http://127.0.0.1:8085/api/kafka-admin/cluster; then
+
+              echo
+              echo "Kafka Admin disponible correctamente."
+
+              exit 0
+
+            fi
+
+            sleep 3
+
+          done
+
+          docker compose -p ms-kafka-admin logs --tail 100
+
+          echo "No fue posible verificar Kafka Admin."
+
+          exit 1
+
+          EOF
